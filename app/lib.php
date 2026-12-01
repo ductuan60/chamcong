@@ -105,3 +105,41 @@ function page_head(string $title): void { ?>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </head><body>
 <?php }
+
+// Bỏ dấu tiếng Việt → tên đăng nhập: "Nguyễn Văn An" → "nguyenvanan"
+function slug_username(string $name): string {
+    $map = ['a' => 'àáạảãâầấậẩẫăằắặẳẵ', 'e' => 'èéẹẻẽêềếệểễ', 'i' => 'ìíịỉĩ', 'o' => 'òóọỏõôồốộổỗơờớợởỡ',
+            'u' => 'ùúụủũưừứựửữ', 'y' => 'ỳýỵỷỹ', 'd' => 'đ'];
+    $s = mb_strtolower($name, 'UTF-8');
+    foreach ($map as $to => $chars) $s = str_replace(mb_str_split($chars), $to, $s);
+    return preg_replace('/[^a-z0-9]/', '', $s);
+}
+
+// Nhập nhân viên từ nội dung CSV (dấu phân cách , ; hoặc tab)
+function import_users(string $csv, string $defaultPw): array {
+    $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
+    if (!mb_check_encoding($csv, 'UTF-8')) $csv = mb_convert_encoding($csv, 'UTF-8', 'Windows-1258,Windows-1252');
+    $lines = preg_split('/\r\n|\r|\n/', trim($csv));
+    $first = $lines[0] ?? '';
+    $delim = substr_count($first, ';') > substr_count($first, ',') ? ';' : (str_contains($first, "\t") ? "\t" : ',');
+    $exists = db()->prepare('SELECT 1 FROM users WHERE username=?');
+    $ins = db()->prepare('INSERT INTO users(username,fullname,password,role,created_at) VALUES(?,?,?,?,?)');
+    $added = $skipped = 0; $created = [];
+    foreach ($lines as $i => $line) {
+        $c = array_map('trim', str_getcsv($line, $delim, '"', ''));
+        $full = $c[0] ?? ''; $user = mb_strtolower($c[1] ?? ''); $pw = $c[2] ?? '';
+        if ($i === 0 && preg_match('/h[ọo]\s*t[êe]n|name|t[êe]n/iu', $full)) continue; // dòng tiêu đề
+        if ($full === '' && $user === '') { $skipped++; continue; }
+        $auto = $user === '';
+        if ($auto) {
+            $base = slug_username($full) ?: 'nv'; $user = $base;
+            for ($n = 2; (function () use ($exists, $user) { $exists->execute([$user]); return $exists->fetchColumn(); })(); $n++) $user = $base . $n;
+        } else {
+            $exists->execute([$user]);
+            if ($exists->fetchColumn()) { $skipped++; continue; }
+        }
+        $ins->execute([$user, $full ?: $user, password_hash(strlen($pw) >= 6 ? $pw : $defaultPw, PASSWORD_DEFAULT), 'staff', date('Y-m-d H:i:s')]);
+        $added++; if ($auto) $created[] = "$full → $user";
+    }
+    return ['added' => $added, 'skipped' => $skipped, 'created' => $created];
+}

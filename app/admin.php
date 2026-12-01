@@ -26,6 +26,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$un, trim($_POST['fullname']) ?: $un, password_hash($pw, PASSWORD_DEFAULT),
                            $_POST['role'] === 'admin' ? 'admin' : 'staff', date('Y-m-d H:i:s')]);
             $flash = 'Đã thêm nhân viên.';
+        } elseif ($a === 'import_csv') {
+            $defPw = $_POST['default_password'] ?? '';
+            if (strlen($defPw) < 6) throw new Exception('Mật khẩu mặc định ≥ 6 ký tự.');
+            if (empty($_FILES['csv']['tmp_name']) || !is_uploaded_file($_FILES['csv']['tmp_name'])) throw new Exception('Chưa chọn file.');
+            $r = import_users(file_get_contents($_FILES['csv']['tmp_name']), $defPw);
+            $flash = "Đã nhập {$r['added']} nhân viên, bỏ qua {$r['skipped']} dòng (trống hoặc trùng tài khoản)."
+                   . ($r['created'] ? ' Tài khoản tự tạo: ' . implode(', ', $r['created']) . '.' : '');
         } elseif ($a === 'reset_pw') {
             if (strlen($_POST['password']) < 6) throw new Exception('Mật khẩu ≥ 6 ký tự.');
             db()->prepare('UPDATE users SET password=? WHERE id=?')->execute([password_hash($_POST['password'], PASSWORD_DEFAULT), (int)$_POST['id']]);
@@ -164,6 +171,15 @@ page_head('Quản trị chấm công');
     <td><form method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="toggle">
       <input type="hidden" name="id" value="<?= $u['id'] ?>"><button class="btn small grey"><?= $u['active'] ? 'Khoá' : 'Mở khoá' ?></button></form></td></tr>
   <?php endforeach; ?></table></div>
+  <h3>Nhập danh sách từ Excel (CSV)</h3>
+  <p class="muted" style="font-size:.9rem">Trong Excel: <b>File → Save As → CSV UTF-8</b>. Cột theo thứ tự:
+    <b>Họ tên</b>, <b>Tên đăng nhập</b> (để trống sẽ tự tạo từ họ tên, vd "Nguyễn Văn An" → <code>nguyenvanan</code>),
+    <b>Mật khẩu</b> (để trống sẽ dùng mật khẩu mặc định). Dòng tiêu đề (nếu có) tự bỏ qua; tài khoản đã có sẽ không bị ghi đè.</p>
+  <form method="post" enctype="multipart/form-data" class="row"><input type="hidden" name="csrf" value="<?= csrf_token() ?>">
+    <input type="hidden" name="action" value="import_csv">
+    <label>File CSV<input type="file" name="csv" accept=".csv,.txt,text/csv" required></label>
+    <label>Mật khẩu mặc định<input name="default_password" value="123456" minlength="6" required></label>
+    <button class="btn">Nhập</button></form>
   <h3>Thêm nhân viên</h3>
   <form method="post" class="row"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="add_user">
     <label>Họ tên<input name="fullname" required></label>
