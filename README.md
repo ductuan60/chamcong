@@ -76,6 +76,11 @@ Với 10 người, SQLite là đủ (một file, không phải cài và quản t
 ## Bước 3 – HTTPS hoặc VPN (bắt buộc, vì trình duyệt chỉ cho lấy GPS qua HTTPS)
 Truy cập bằng `http://IP:8080` thì web chạy được, nhưng **nút chấm công sẽ không lấy được GPS**. Chọn 1 trong 3 cách:
 
+### ★ Đang dùng: ZimaOS tại văn phòng Nha Trang + Tailscale Funnel
+Không cần tên miền, không mở cổng modem, điện thoại nhân viên không phải cài gì.
+File cài: `zimaos-tailscale-compose.yml` (ZimaOS → App Store → Custom Install → Import).
+Địa chỉ chấm công: `https://chamcong.<tên-tailnet>.ts.net`
+
 **① DS918 – Reverse Proxy + Let's Encrypt** (cần mở port 443 trên router về NAS)
 1. Control Panel → External Access → **DDNS** → tạo ví dụ `congty.synology.me`.
    Xpenology có thể không dùng được DDNS của Synology; khi đó dùng tên miền riêng hoặc DuckDNS.

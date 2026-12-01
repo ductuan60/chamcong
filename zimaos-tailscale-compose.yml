@@ -1,0 +1,35 @@
+# HTTPS miễn phí cho web chấm công bằng Tailscale Funnel (không cần tên miền, không mở cổng modem).
+# ZimaOS: App Store → Custom Install → Import → dán file này → thay TS_AUTHKEY → Install.
+name: chamcong-https
+services:
+  tailscale:
+    image: ghcr.io/tailscale/tailscale:stable
+    container_name: chamcong-https
+    hostname: chamcong
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: "DAN_AUTH_KEY_VAO_DAY"      # tskey-auth-... lấy ở login.tailscale.com → Settings → Keys
+      TS_HOSTNAME: chamcong                    # địa chỉ sẽ là https://chamcong.<tên-tailnet>.ts.net
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+      # Chuyển tiếp HTTPS (cổng 443, công khai qua Funnel) về web chấm công ở cổng 8686 của ZimaOS
+      SERVE_JSON: '{"TCP":{"443":{"HTTPS":true}},"Web":{"$${TS_CERT_DOMAIN}:443":{"Handlers":{"/":{"Proxy":"http://host.docker.internal:8686"}}}},"AllowFunnel":{"$${TS_CERT_DOMAIN}:443":true}}'
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p /config && printf '%s' "$$SERVE_JSON" > /config/serve.json && exec /usr/local/bin/containerboot
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/chamcong-https/state
+        target: /var/lib/tailscale
+x-casaos:
+  main: tailscale
+  author: ductuan60
+  category: Network
+  icon: https://raw.githubusercontent.com/ductuan60/chamcong/main/app/assets/icon-192.png
+  title: {en_us: Chấm công HTTPS}
+  index: /
+  scheme: https
