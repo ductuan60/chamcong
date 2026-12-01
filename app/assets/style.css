@@ -34,3 +34,16 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1 1 160px}
 .row .btn{flex:0 0 auto}
+table.grid{font-size:.82rem}
+table.grid th,table.grid td{padding:5px 4px;border:1px solid var(--bd);text-align:center}
+table.grid .name{text-align:left;min-width:170px}
+table.grid th{background:#dce6f1;color:#1d2733}
+table.grid .sun{background:#fce4d6;color:#1d2733}
+table.grid .cell{cursor:pointer;min-width:26px}
+table.grid .cell:hover{outline:2px solid var(--pri)}
+table.grid .mk{font-weight:700;color:var(--pri)}
+table.grid .c{text-align:center}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--txt);max-width:360px;width:90%}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.card.wide{max-width:1500px}
+table.grid td:nth-child(3){text-align:left}
