@@ -1,0 +1,37 @@
+# Dán toàn bộ nội dung file này vào ZimaOS: App Store → Custom Install (biểu tượng ＋) → Import
+name: chamcong
+services:
+  chamcong:
+    image: ghcr.io/ductuan60/chamcong:latest
+    container_name: chamcong
+    restart: unless-stopped
+    ports:
+      - target: 80
+        published: "8686"
+        protocol: tcp
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - type: bind
+        source: /DATA/AppData/chamcong/data
+        target: /data
+    x-casaos:
+      ports:
+        - container: "80"
+          description: {en_us: Web chấm công}
+      volumes:
+        - container: /data
+          description: {en_us: CSDL chấm công (SQLite) - nhớ sao lưu}
+x-casaos:
+  architectures: [amd64, arm64]
+  main: chamcong
+  author: ductuan60
+  developer: ductuan60
+  category: Utilities
+  icon: https://raw.githubusercontent.com/ductuan60/chamcong/main/app/assets/icon-192.png
+  title: {en_us: Chấm công GPS}
+  tagline: {en_us: Chấm công bằng GPS}
+  description: {en_us: Web chấm công GPS nội bộ}
+  index: /
+  port_map: "8686"
+  scheme: http
