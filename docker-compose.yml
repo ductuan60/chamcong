@@ -1,0 +1,13 @@
+# Chạy trên NAS (Synology Container Manager / ZimaOS / bất kỳ máy có Docker).
+# Đổi YOUR_GITHUB_USER thành tên tài khoản GitHub của bạn (viết thường).
+services:
+  chamcong:
+    image: ghcr.io/YOUR_GITHUB_USER/chamcong:latest
+    container_name: chamcong
+    restart: unless-stopped
+    ports:
+      - "8080:80"            # web nội bộ: http://IP-NAS:8080 (HTTPS do reverse proxy đảm nhận)
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+    volumes:
+      - ./data:/data         # CSDL SQLite nằm ở đây → nhớ sao lưu thư mục này

@@ -1,0 +1,107 @@
+<?php
+require __DIR__ . '/config.php';
+date_default_timezone_set(TIMEZONE);
+ini_set('session.cookie_httponly', '1');
+ini_set('session.use_strict_mode', '1');
+session_name('CHAMCONG');
+session_set_cookie_params(['lifetime' => 60 * 60 * 24 * 30, 'samesite' => 'Lax',
+    'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
+session_start();
+
+function db(): PDO {
+    static $pdo;
+    if ($pdo) return $pdo;
+    if (!is_dir(DATA_DIR)) mkdir(DATA_DIR, 0770, true);
+    $pdo = new PDO('sqlite:' . DATA_DIR . '/chamcong.sqlite');
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS users(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        fullname TEXT NOT NULL,
+        password TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT "staff",
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS attendance(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        type TEXT NOT NULL,            -- in | out
+        ts TEXT NOT NULL,              -- Y-m-d H:i:s (giờ server)
+        work_date TEXT NOT NULL,       -- Y-m-d
+        lat REAL, lng REAL, accuracy REAL, distance REAL,
+        ip TEXT, user_agent TEXT, note TEXT)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_att_user_date ON attendance(user_id, work_date)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)');
+    return $pdo;
+}
+
+function setting(string $k) {
+    $defaults = ['company_name' => DEFAULT_COMPANY_NAME, 'lat' => DEFAULT_LAT, 'lng' => DEFAULT_LNG,
+                 'radius' => DEFAULT_RADIUS, 'max_accuracy' => DEFAULT_MAX_ACCURACY];
+    $st = db()->prepare('SELECT v FROM settings WHERE k=?');
+    $st->execute([$k]);
+    $v = $st->fetchColumn();
+    return $v === false ? ($defaults[$k] ?? null) : $v;
+}
+function set_setting(string $k, $v): void {
+    db()->prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v')->execute([$k, (string)$v]);
+}
+
+function current_user(): ?array {
+    if (empty($_SESSION['uid'])) return null;
+    $st = db()->prepare('SELECT * FROM users WHERE id=? AND active=1');
+    $st->execute([$_SESSION['uid']]);
+    return $st->fetch() ?: null;
+}
+function require_login(): array {
+    $u = current_user();
+    if (!$u) { header('Location: index.php'); exit; }
+    return $u;
+}
+function require_admin(): array {
+    $u = require_login();
+    if ($u['role'] !== 'admin') { http_response_code(403); exit('Không có quyền.'); }
+    return $u;
+}
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
+    return $_SESSION['csrf'];
+}
+function check_csrf(): void {
+    $t = $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF'] ?? '';
+    if (!hash_equals($_SESSION['csrf'] ?? '', $t)) { http_response_code(400); exit('Phiên không hợp lệ, hãy tải lại trang.'); }
+}
+// IP thật của nhân viên khi chạy sau reverse proxy (chỉ dùng để ghi log)
+function client_ip(): string {
+    $f = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+    return $f !== '' ? trim(explode(',', $f)[0]) : ($_SERVER['REMOTE_ADDR'] ?? '');
+}
+function e($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+// Khoảng cách giữa 2 toạ độ (mét) – công thức Haversine
+function distance_m(float $lat1, float $lng1, float $lat2, float $lng2): float {
+    $R = 6371000;
+    $dLat = deg2rad($lat2 - $lat1); $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+    return 2 * $R * asin(min(1, sqrt($a)));
+}
+
+function page_head(string $title): void { ?>
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1565c0">
+<title><?= e($title) ?></title><link rel="stylesheet" href="assets/style.css?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chấm công">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</head><body>
+<?php }

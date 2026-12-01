@@ -1,0 +1,9 @@
+data/
+app/data/*.sqlite*
+.DS_Store
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+*.jks
+*.keystore
