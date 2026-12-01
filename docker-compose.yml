@@ -1,8 +1,8 @@
 # Chạy trên NAS (Synology Container Manager / ZimaOS / bất kỳ máy có Docker).
-# Đổi YOUR_GITHUB_USER thành tên tài khoản GitHub của bạn (viết thường).
+# Image được GitHub Actions build tự động từ repo github.com/ductuan60/chamcong
 services:
   chamcong:
-    image: ghcr.io/YOUR_GITHUB_USER/chamcong:latest
+    image: ghcr.io/ductuan60/chamcong:latest
     container_name: chamcong
     restart: unless-stopped
     ports:
